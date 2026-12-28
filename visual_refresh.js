@@ -64,6 +64,114 @@ pages['creative-work']=()=>{
  prepare('moodleaf',`<figure class="ost-chapter-mood"><img src="${s}" alt="${esc(a)}"><figcaption>Original Mood Leaf project artwork</figcaption></figure>`);
  return t.innerHTML;
 };
+// Extend the visual language across the other text-heavy routes without replacing the evidence.
+const transformPage=(id,fn)=>{
+ const old=pages[id];if(typeof old!=='function')return;
+ pages[id]=function(...args){const t=document.createElement('template');t.innerHTML=old.apply(this,args);fn(t.content);return t.innerHTML};
+};
+const artLink=(url,src,alt,label)=>`<a class="ost-edit-photo" href="${url}"><img src="${src}" alt="${esc(alt)}" loading="lazy"><span>${label}<b aria-hidden="true">↗</b></span></a>`;
+const projectArt=(id,label)=>{const p=reviewProjects.find(x=>x.id===id);return artLink('#/'+id,rProjectImage(id), 'Original '+p.title+' project visual',label||p.title)};
+const groundArt=(id,label)=>{const g=groundData.find(x=>x.id===id);return artLink('#/'+id,g.art,g.alt,label)};
+let noteNovel;
+function getNovel(){
+ if(noteNovel)return noteNovel;
+ const t=document.createElement('template');t.innerHTML=notes();
+ const item=[...t.content.querySelectorAll('.ns-object')].find(x=>x.textContent.includes('A novel'));
+ return noteNovel=item?.querySelector('img')?.getAttribute('src')||'';
+}
+function skillsArt(root){
+ const specs=[['hope','Customer research'],['oiftech','Business decisions'],['mood-leaf','Brand communication'],['ground-kanyathon','Sales & coordination']];
+ root.querySelectorAll('.r-skill').forEach((card,i)=>{
+   if(card.querySelector('.ost-skill-art')||!specs[i])return;
+   const [id,label]=specs[i];
+   const a=id.startsWith('ground-')?groundArt(id,label):projectArt(id,label);
+   card.prepend(el('<div class="ost-skill-art">'+a+'</div>'));
+ });
+}
+function editorialIntro(root,media,style){
+ const intro=root.querySelector('.r-page-intro');if(!intro)return;
+ const h=create('div','ost-editorial-intro '+style);const content=create('div','ost-editorial-copy');
+ intro.replaceWith(h);while(intro.firstChild)content.append(intro.firstChild);
+ h.append(content,el(media));return h;
+}
+function makeTimeline(aside){
+ if(!aside)return null;
+ const label=aside.querySelector('.r-label');const heading=aside.querySelector('h3');
+ const milestones=[...aside.querySelectorAll('p')];
+ const result=create('section','ost-route-timeline');
+ const header=create('div','ost-timeline-head');
+ if(label)header.append(label);if(heading)header.append(heading);
+ result.append(header);
+ const rows=create('div','ost-timeline-rows');
+ const novel=getNovel(),m=mood(),k=groundData.find(g=>g.id==='ground-kanyathon');
+ const arts=[
+ novel?`<div class="ost-route-art ost-route-book"><img src="${novel}" alt="Book illustration from the original Notes page"></div>`:'<div class="ost-route-art ost-route-type">Words<br><em>&amp; why.</em></div>',
+ `<div class="ost-route-art ost-route-mood"><img src="${m[0]}" alt="${esc(m[1])}"></div>`,
+ `<div class="ost-route-art ost-route-field"><img src="${k.art}" alt="${esc(k.alt)}"></div>`
+ ];
+ milestones.forEach((p,i)=>{
+  const chapter=create('article','ost-route-chapter');
+  chapter.append(el(arts[i]||'<div class="ost-route-art ost-route-type">Learn.</div>'));
+  const copy=create('div','ost-route-copy');copy.append(p);chapter.append(copy);rows.append(chapter);
+ });
+ result.append(rows);return result;
+}
+transformPage('about',root=>{
+ const intro=editorialIntro(root,`<div class="ost-about-portrait"><div class="ost-about-arch"></div><img class="ost-about-avatar" src="${avatarURLs.observing}" alt="Shreyasi’s existing portfolio portrait"><div class="ost-about-caption"><span>Shreyasi Verma</span><small>From English Literature to Marketing</small></div><a class="ost-about-book" href="#/notes" aria-label="Explore my Notes">${getNovel()?`<img src="${getNovel()}" alt="Book illustration">`:''}<span>Still curious ↗</span></a></div>`,'ost-about-hero');
+ if(intro)intro.classList.add('ost-editorial-dark');
+ const about=root.querySelector('.r-about-block');
+ if(about){
+   const copy=about.querySelector('div');const aside=about.querySelector('aside.r-learning');
+   const timeline=makeTimeline(aside);
+   if(copy){
+    const heading=copy.querySelector('h2');
+    if(heading){const q=create('div','ost-about-statement');q.append(heading);about.before(q);}
+    const paras=[...copy.querySelectorAll('p')];const story=create('div','ost-about-story');
+    const first=create('div','ost-about-story-copy'),second=create('div','ost-about-story-copy');
+    paras.forEach((p,i)=>(i<2?first:second).append(p));
+    const links=[...copy.querySelectorAll('a')];links.forEach(a=>second.append(a));
+    if(first.childNodes.length)story.append(first);
+    if(second.childNodes.length)story.append(second);
+    const visual=create('div','ost-about-workstrip');
+    visual.append(el(artLink('#/creative-work?section=serenity',assets.serenity,'Serenity DSC account artwork','Serenity')),el(artLink('#/creative-work?section=engrow',assets.engrow,'Engrow brand logo','Engrow')),el(projectArt('mood-leaf','The Mood Leaf')));
+    copy.replaceChildren(story,visual);
+   }
+   if(timeline&&aside){aside.remove();about.after(timeline);}
+   about.classList.add('ost-about-story-section');
+ }
+ skillsArt(root);
+});
+transformPage('home',skillsArt);
+transformPage('capabilities',root=>{
+ editorialIntro(root,`<div class="ost-work-montage ost-cap-montage">${projectArt('hope','Research')}${projectArt('mood-leaf','Communication')}${groundArt('ground-kanyathon','Execution')}</div>`,'ost-cap-hero');
+ skillsArt(root);
+ const list=root.querySelector('.r-exp-list');if(list)list.classList.add('ost-toolkit');
+});
+transformPage('work',root=>{
+ editorialIntro(root,`<div class="ost-work-montage">${projectArt('mood-leaf')}${projectArt('hope')}${projectArt('fretbox')}</div>`,'ost-work-hero');
+ root.querySelector('.r-project-grid')?.classList.add('ost-work-editorial-grid');
+});
+transformPage('ground',root=>{
+ editorialIntro(root,`<div class="ost-ground-montage">${groundArt('ground-kanyathon','Kanyathon · On the ground')}${groundArt('ground-amazon','Amazon BLR8')}${groundArt('ground-ikea','IKEA')}</div>`,'ost-ground-hero');
+ root.querySelector('.r-experience-feature')?.classList.add('ost-ground-feature');
+ root.querySelector('.r-project-grid')?.classList.add('ost-field-grid');
+});
+const caseColors={'oiftech':'#273c49','hope':'#715342','fretbox':'#41483e','mood-leaf':'#4e5540','kenvue':'#563645','ground-kanyathon':'#432b2b','ground-amazon':'#34454a','ground-ikea':'#5a5040','ground-railway':'#52424b'};
+[...reviewProjects.map(p=>p.id),...groundData.map(g=>g.id)].forEach(id=>transformPage(id,root=>{
+ const top=root.querySelector('.r-case-top');if(top){top.classList.add('ost-case-editorial');top.style.setProperty('--case-color',caseColors[id]||'#472b2b')}
+ const hero=root.querySelector('.r-case-hero');if(hero)hero.classList.add('ost-case-hero');
+ const summary=root.querySelector('.r-case-summary');if(summary)summary.classList.add('ost-case-brief');
+ const metrics=root.querySelectorAll('.r-case-metrics');metrics.forEach(m=>m.classList.add('ost-case-statline'));
+ const g=root.querySelector('.r-artefacts');if(g)g.classList.add('ost-case-artifacts');
+ const aside=root.querySelector('.r-learning');if(aside)aside.classList.add('ost-field-reflection');
+ const next=root.querySelector('.r-next');if(next)next.classList.add('ost-next-editorial');
+}));
+transformPage('notes',root=>{
+ const header=root.querySelector('.notes-studio > header');if(!header)return;
+ const novel=getNovel();if(novel)header.append(el(`<div class="ost-notes-book" aria-hidden="true"><img src="${novel}" alt=""></div>`));
+ header.classList.add('ost-notes-header');
+});
+
 const progress=create('div','ost-scroll-progress');progress.setAttribute('aria-hidden','true');document.body.append(progress);
 const topButton=el('<button class="ost-scroll-top" aria-label="Scroll to top" type="button">↑</button>');document.body.append(topButton);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -77,7 +185,7 @@ const animate=()=>{
  observer?.disconnect();
  if(!('IntersectionObserver' in window)||reduced.matches)return;
  observer=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('ost-motion');observer.unobserve(e.target)}}),{threshold:.09});
- document.querySelectorAll('.ost-visual-tile,.ost-feature,.ost-chapter-lead,.ost-post,.ost-news-card,.ost-creative .r-artefacts figure,.ost-creative .ost-video,body[data-view=home] .r-project').forEach(x=>observer.observe(x));
+ document.querySelectorAll('.ost-visual-tile,.ost-feature,.ost-chapter-lead,.ost-post,.ost-news-card,.ost-creative .r-artefacts figure,.ost-creative .ost-video,body[data-view=home] .r-project,.ost-editorial-intro,.ost-about-statement,.ost-route-chapter,.ost-skill-art,.ost-work-editorial-grid .r-project,.ost-field-grid .r-project,.ost-case-statline,.ost-case-artifacts figure,.ost-ground-feature').forEach(x=>observer.observe(x));
 };
 const prev=render;render=function(scroll=true){prev(scroll);animate();schedule()};render(false);
 })();
